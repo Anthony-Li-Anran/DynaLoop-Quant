@@ -20,6 +20,7 @@ and the improvement must be positive in both the point estimate and the CI.
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
@@ -117,6 +118,17 @@ class UpdateDecision:
         }
 
 
+@lru_cache(maxsize=2)
+def _gate_paths(n: int, cfg: UpdateGateConfig) -> np.ndarray:
+    """Identical gate specifications use identical deterministic draws."""
+    paths = shared_time_paths(
+        n, reps=cfg.reps, block_size=cfg.block_size, seed=cfg.seed,
+        bootstrap=cfg.bootstrap, salt=UPDATE_GATE_PATH_SALT,
+    )
+    paths.setflags(write=False)
+    return paths
+
+
 def decide_update(
     records: Sequence[PeriodRecord],
     config: UpdateGateConfig | None = None,
@@ -152,10 +164,7 @@ def decide_update(
         [r.incumbent_error - r.candidate_error for r in ordered], dtype=float)
     n = len(diff)
     mean = float(diff.mean())
-    paths = shared_time_paths(
-        n, reps=cfg.reps, block_size=cfg.block_size, seed=cfg.seed,
-        bootstrap=cfg.bootstrap, salt=UPDATE_GATE_PATH_SALT,
-    )
+    paths = _gate_paths(n, cfg)
     boot_means = diff[paths].mean(axis=1)
     # Null: candidate is no better. Recentre the bootstrap at zero improvement.
     centered = boot_means - mean

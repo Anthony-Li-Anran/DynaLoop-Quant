@@ -767,6 +767,11 @@ export interface StrategyLibrarySnapshot {
 }
 
 export const api = {
+  evolution: () => getJson<null | {
+    window: [string, string]; decisions: number;
+    rows: {strategy: "selection" | "momentum" | "adaptive"; net: number; drawdown: number;
+      stress: number; fills: number; rejected: number; annual: Record<string, number>}[];
+  }>("/api/evolution/latest"),
   subjectiveInputs: (payload: SubjectiveInputPayload) =>
     postJson<Record<string, unknown>>("/api/subjective/inputs", payload),
   subjectiveLlmConfig: () =>

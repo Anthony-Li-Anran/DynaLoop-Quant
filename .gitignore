@@ -21,6 +21,7 @@ htmlcov/
 .env
 .env.*
 !.env.example
+.workbuddy/
 
 # Frontend dependencies and build artifacts
 frontend/node_modules/
@@ -39,7 +40,7 @@ Thumbs.db
 # Experiments, datasets and test suites are not part of the published source release.
 # Research artifacts are reproducible from the documented protocols; raw data and
 # checkpoints stay local.
-experiments/
+/experiments/
 test_datasets/
 tests/
 frontend/src/**/*.test.ts

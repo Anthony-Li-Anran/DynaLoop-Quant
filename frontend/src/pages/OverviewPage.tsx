@@ -25,6 +25,42 @@ const buildDatasetColumns = (t: TFunction): Column<Dataset>[] => [
   { key: "format", header: t("Format"), render: row => row.format_id ?? "—" },
 ];
 
+const percent = (value: number) => (value * 100).toFixed(2) + "%";
+const strategies = {selection: "Selection only", momentum: "Fixed momentum", adaptive: "Adaptive timing"};
+
+function EvolutionResults() {
+  const { t } = useTranslation();
+  const query = useQuery({queryKey: ["evolution"], queryFn: api.evolution});
+  const data = query.data;
+  const snapshot = data && Array.isArray(data.window) && data.window.length === 2 &&
+    Array.isArray(data.rows) && data.rows.every(row => row && row.annual && Object.hasOwn(strategies, row.strategy)
+      && [row.net, row.drawdown, row.stress, row.fills, row.rejected, ...Object.values(row.annual)].every(Number.isFinite))
+    ? data : null;
+  return <div className="mb-4"><OverviewPanel title={t("Timing comparison")}>
+    <div className="flex items-center justify-between gap-3 text-xs text-muted">
+      <span>{query.isError || (data != null && !snapshot) ? t("Cannot verify the latest snapshot. Check the API and snapshot files.")
+        : query.isPending ? t("Checking snapshot…")
+        : !snapshot ? t("No local snapshot. Run scripts/run_evolution.py to generate one.")
+        : snapshot.window.join(" – ") + " · " + snapshot.decisions + " " + t("decisions · Historical simulation only")}</span>
+      <button className="section-link" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("Refresh")}</button>
+    </div>
+    {!query.isError && snapshot && <>
+      <div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-right text-xs tabular-nums">
+        <thead><tr>{["Strategy", "Net return", "Max drawdown", "2× cost return", "Fills", "Rejected"].map((label,i) =>
+          <th key={label} className={"px-2 py-3 text-muted " + (i ? "" : "text-left")}>{t(label)}</th>)}</tr></thead>
+        <tbody>{snapshot.rows.map(row => <tr key={row.strategy} className="border-t border-slate-500/20">
+          <th className="px-2 py-2 text-left font-medium">{t(strategies[row.strategy])}</th>
+          {[percent(row.net), percent(row.drawdown), percent(row.stress), row.fills, row.rejected].map((v,i) =>
+            <td className="px-2" key={i}>{v}</td>)}
+        </tr>)}</tbody>
+      </table></div>
+      <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">{t("Annual returns through")} {snapshot.window[1]}</summary>
+        {snapshot.rows.map(row => <p key={row.strategy} className="mt-2">{t(strategies[row.strategy])} · {Object.entries(row.annual).map(([y,v]) => y + "  " + percent(v)).join("   /   ")}</p>)}
+      </details>
+    </>}
+  </OverviewPanel></div>;
+}
+
 export function OverviewPage() {
   const { t } = useTranslation();
   const experiments = useQuery({ queryKey: ["experiments"], queryFn: api.experiments });
@@ -56,6 +92,7 @@ export function OverviewPage() {
       <OverviewMetric label={t("Completed Runs")} icon={Play} value={runsAvailable ? allRuns.filter(run => run.status === "completed").length : undefined} note={t(runError ? "Run totals unavailable" : "Across all recorded experiments")} />
       <OverviewMetric label={t("Failed Runs")} icon={AlertCircle} value={runsAvailable ? allRuns.filter(run => run.status === "failed").length : undefined} note={t(runError ? "Run totals unavailable" : "Across all recorded experiments")} />
     </div>
+    <EvolutionResults />
     <OverviewPanel title={t("Recent experiments")} to="/experiments">
       <QueryState query={experiments} emptyTitle={t("No experiments recorded")}>
         {() => <DataTable rows={summaries.slice(0, 4)} columns={experimentColumns} getRowKey={row => row.id} emptyTitle={t("No experiments recorded")} emptyDescription={t("Your recorded experiments and run history will appear here.")} />}

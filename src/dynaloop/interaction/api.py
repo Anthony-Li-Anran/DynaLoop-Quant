@@ -664,6 +664,14 @@ def create_app(
     ):
         return JSONResponse(status_code=409, content={"detail": str(exc)})
 
+    @app.get("/api/evolution/latest")
+    def evolution_latest():
+        from .evolution_snapshot import latest_snapshot
+        try:
+            return latest_snapshot(Path(evidence_root) / "evolution_snapshots")
+        except (OSError, ValueError, KeyError, IndexError, AttributeError, TypeError) as exc:
+            raise HTTPException(422, "Evolution snapshot failed validation") from exc
+
     @app.get("/api/health", response_model=HealthPayload)
     def health() -> HealthPayload:
         return HealthPayload(status="ok")
